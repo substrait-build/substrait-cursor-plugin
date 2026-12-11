@@ -13,6 +13,11 @@ Files: declare `object-storage: {}` in substrait.yaml and use storage.py next to
 file — the same calls work locally against fake-gcs-server and deployed against the
 app's own private bucket. It is inert until you import it.
 
+Messages to people: declare a `relay:` block in substrait.yaml and call
+`relay.publish(type, data)` from relay.py next to this file. People choose in the portal
+to follow a type; the app never names who receives a message. Locally (no key) a publish
+writes one log line and returns None. It is inert until you import it.
+
 Database: the platform provisions an **OceanBase** database per app and injects
 DATABASE_URL. OceanBase speaks the **MySQL wire protocol** — use the `asyncmy`
 driver with `%s` placeholders. It is NOT PostgreSQL: no `asyncpg`, no `$1`.

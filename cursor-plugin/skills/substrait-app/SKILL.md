@@ -1,6 +1,6 @@
 ---
 name: substrait-app
-version: 2026.09.22.075110
+version: 2026.12.11.035817
 description: Build apps that deploy on the Substrait platform via upload mode (GitHub-connected apps deploy from their pushed branch with the same commands — no zip). Use whenever the user asks to build, scaffold, or package an app "for Substrait", "to upload to Substrait", or for the Substrait upload/deploy contract. The zip contains app code plus its Dockerfile(s): a backend that serves GET /health on port 8000 with its API under /api (any language or framework — the scaffold uses FastAPI) and a cicd/Dockerfile.backend, plus Flyway migrations, and an optional frontend served on port 80 (any framework — the scaffold uses React + Vite + Tailwind) with a cicd/Dockerfile.frontend. The platform generates only the Kubernetes manifests, so you never write k8s or deal with the app slug.
 ---
 
@@ -28,7 +28,7 @@ Everything the platform actually enforces is here, and it's all stack-neutral:
 | **Frontend Dockerfile** | Required **only when you ship a `frontend/`**: `cicd/Dockerfile.frontend` (or `frontend/Dockerfile`). Must serve the built site on **port 80**. |
 | **Database** | **Declared explicitly** in `substrait.yaml`: `database: oceanbase` (shared HA cluster, MySQL wire), `database: postgres` or `database: mysql` (your app's own single-node pod + disk). The platform provisions it and injects `DATABASE_URL` **only when declared** — no declaration → no database, no `DATABASE_URL`, and shipping migrations without one **fails validation**. Pick with *Choosing an engine* below. |
 | **Migrations** | All DDL in **Flyway** SQL at `backend/resources/db/migration/V*.sql`, in your engine's dialect — never `CREATE TABLE` from application code. Requires a `database:` declaration. **On OceanBase only**, some valid-MySQL DDL is rejected (a failed migration blocks all later deploys until repaired) — see *Migration DDL: OceanBase gotchas* in `reference/deploy-contract.md`. |
-| **App manifest** | REQUIRED — a **`substrait.yaml`** at the repo root with a `description:` (1–3 sentences: what the app does and who it's for — recorded onto the app at deploy; a missing manifest or description fails validation). The database (`database: oceanbase`) and backing services (redis / kafka / qdrant / object-storage) are declared in the same file — a used database/service MUST be declared. See *App manifest* below. |
+| **App manifest** | REQUIRED — a **`substrait.yaml`** at the repo root with a `description:` (1–3 sentences: what the app does and who it's for — recorded onto the app at deploy; a missing manifest or description fails validation). The database (`database: oceanbase`), backing services (redis / kafka / qdrant / object-storage) and the messages the app sends to people (`relay:`) are declared in the same file — a used database/service MUST be declared. See *App manifest* below. |
 | **No k8s, no slug** | Never write `k8s/` or reference the app slug — the platform owns both. Any `k8s/` you include is discarded. |
 | **Source only, ≤ 16 MB** | Exclude `node_modules/`, `.venv/`, `dist/`, `__pycache__/` and other build artifacts. |
 
@@ -49,10 +49,11 @@ cicd/
 backend/                            # your backend, in any language (scaffold: FastAPI)
   ...                               # scaffold ships main.py + requirements.txt; yours can be anything
   storage.py                        # OPTIONAL — scaffold's object-storage helper; inert until you import it
+  relay.py                          # OPTIONAL — scaffold's helper to send messages to people (Relay); inert until you import it
   .env.example                      # OPTIONAL — declare custom env vars + secrets (prefilled in the portal)
   resources/db/migration/V*.sql     # OPTIONAL — Flyway migrations (MySQL/OceanBase dialect)
 frontend/                           # OPTIONAL — any framework (scaffold: React + Vite + Tailwind)
-substrait.yaml                      # REQUIRED — app description (+ database + backing services)
+substrait.yaml                      # REQUIRED — app description (+ database + backing services + relay messages)
 docker-compose.yml                  # OPTIONAL — local-dev DB + Flyway runner; ignored by the platform
 .claude/settings.json               # OPTIONAL — pre-registers the Substrait plugin for Claude Code; ignored by the platform
 ```
@@ -116,7 +117,9 @@ data*).
 
 ## App manifest (`substrait.yaml`): description & backing services
 
-**`substrait.yaml`** at the repo root is **required** and carries three things: the app's
+**`substrait.yaml`** at the repo root is **required** and carries three things (plus an
+optional fourth, the **`relay:`** block of messages the app sends to people — see *Send a
+message to people* below): the app's
 **description** (what it does and who it's for — recorded onto the app at each deploy
 and shown in the portal and the API Library; a missing file, a missing description, or
 the scaffold's untouched placeholder all **fail validation**, so write a real one and
@@ -162,6 +165,9 @@ services:
   Deleting the whole `substrait.yaml` is not an option — the file is required.
 - **`object-storage` is durable, and removing it deletes nothing** — see *Object storage
   (files)* below for its lifecycle.
+- **`relay:`** (optional, top level — not under `services:`) declares the message types the
+  app can send to people. It is checked at every deploy, and a mistake in it fails the run
+  with the fix in the message. See *Send a message to people* below.
 - kafka favours a small footprint over strict durability (relaxed fsync) — fine for
   events/jobs; don't treat it as a system of record.
 - The pod services are reachable **only from inside the app's own namespace** at
@@ -242,6 +248,54 @@ link = storage.download_url(key)     # time-limited URL — let the browser fetc
 Full guide, including a copy-paste FastAPI upload/download pair and the rules for signed
 URLs: `reference/object-storage.md`.
 
+### Send a message to people (Relay)
+
+An app can tell people when something happens ("a shipment is more than two hours late").
+Declare each kind of message in a top-level **`relay:`** block of `substrait.yaml`, then
+publish one with a single call. **People choose in the portal to follow a type** (optionally
+with a condition such as "Hub is Tuas"); the app never names who receives a message, and
+sends values, never HTML.
+
+```yaml
+relay:
+  publishes:
+    - type: shipment.delayed               # lower case, two or more parts joined by dots
+      title: A shipment is running late    # what people see when they choose to follow
+      description: >-                      # what it is for and who should follow it
+        For hub supervisors: a shipment at your hub is more than two hours late.
+      kind: alert                          # alert | update
+      who_can_follow: org                  # org | app_people (the app's own team only)
+      summary: "Shipment {shipment_id} is {minutes_late} min late"
+      link: "/shipments/{shipment_id}"     # optional; a path inside the app
+      fields:
+        shipment_id:   { type: string,  label: Shipment, example: SG-4412 }
+        minutes_late:  { type: integer, label: Late by,  unit: min, example: 135 }
+        customer_name: { type: string,  label: Customer, example: Acme Pte Ltd,
+                         sensitivity: restricted }   # never in an email
+```
+
+```python
+import relay                         # backend/relay.py, shipped in the scaffold
+
+relay.publish("shipment.delayed",
+              {"shipment_id": "SG-4412", "minutes_late": 135, "customer_name": "Acme"},
+              dedupe_key="SG-4412:late")   # names the event: a repeat makes no second message
+```
+
+- A deploy **registers** the types for that environment and injects
+  **`SUBSTRAIT_RELAY_URL`** and **`SUBSTRAIT_RELAY_TOKEN`** (the environment's own key — never
+  log it). Dev and Production each have their own types and key; Go live registers
+  Production's.
+- Any language: `POST $SUBSTRAIT_RELAY_URL/messages` with `Authorization: Bearer
+  $SUBSTRAIT_RELAY_TOKEN` and `{"type", "data", "dedupe_key"}` → `202 {"id", "duplicate"}`.
+  A refusal is `{"code", "detail", …}`; the helper raises it as `relay.RelayError`.
+- `summary` and `link` may use only declared `internal` fields; every field needs an
+  `example` of its type. Every rule, the eight refusal codes, the limits and what a follower
+  sees: `reference/relay.md`.
+- Locally, and on an installation that has not turned app messages on, there is no key:
+  `relay.publish` logs one line and returns `None`, and the app carries on.
+- Try it on Dev: **Relay › Publishing** previews each type and sends you a test message.
+
 ## Declaring custom env vars & secrets
 
 Your app's own config — API keys, feature flags, third-party credentials — goes in a
@@ -256,9 +310,9 @@ THIRD_PARTY_API_KEY=     # secret      ← mark a secret with a trailing "# secr
 
 - One `NAME=value` per line; the value is the prefilled placeholder (may be empty).
 - Add a trailing `# secret` to store it write-only (masked in the portal).
-- Do **not** list `DATABASE_URL`, `JWT_SECRET`, or the backing-service vars
-  (`REDIS_URL`, `KAFKA_BROKERS`, `QDRANT_URL`, `OBJECT_STORAGE_BUCKET`) — the platform
-  injects those.
+- Do **not** list `DATABASE_URL`, `JWT_SECRET`, the backing-service vars
+  (`REDIS_URL`, `KAFKA_BROKERS`, `QDRANT_URL`, `OBJECT_STORAGE_BUCKET`) or the Relay vars
+  (`SUBSTRAIT_RELAY_URL`, `SUBSTRAIT_RELAY_TOKEN`) — the platform injects those.
 - Read them at runtime from the environment; never commit real secret values.
 - Re-uploading only adds new keys — it never overwrites a value the user has set in the portal.
 - Real values are set either on the app's Settings page in the portal or from the linked
@@ -442,8 +496,8 @@ and point `DATABASE_URL` at it. See `reference/local-dev.md` for the full guide.
 > app's auto-deploy toggle is enabled in the portal.
 
 See `reference/deploy-contract.md` for the full spec, `reference/local-dev.md` for running
-locally, `reference/object-storage.md` for the file bucket, and `reference/templates/` for
-the copy-paste-ready FastAPI + React scaffold.
+locally, `reference/object-storage.md` for the file bucket, `reference/relay.md` for messages
+to people, and `reference/templates/` for the copy-paste-ready FastAPI + React scaffold.
 
 ## When a deployed app misbehaves
 

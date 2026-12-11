@@ -286,6 +286,10 @@ VITE_SENTRY_DSN=https://abc@o0.ingest.sentry.io/0
   - Backing-service connection strings, present **only for services declared in
     `substrait.yaml`** (see *Backing services* below): `REDIS_URL`, `KAFKA_BROKERS`,
     `QDRANT_URL`, `OBJECT_STORAGE_BUCKET`.
+  - `SUBSTRAIT_RELAY_URL` and `SUBSTRAIT_RELAY_TOKEN` — present **only once a build with a
+    `relay:` block has been deployed to the environment** (and only where the installation
+    has turned app messages on): the address of the publish API and the environment's own
+    key. Read them at each call; never log the token. See *Messages to people* below.
 - Declare your app's **own** config (API keys, flags, third-party creds) in
   `backend/.env.example`: one `NAME=value` per line, a trailing `# secret` to mark a
   secret. On upload the platform pre-creates these under the app's Settings (prefilled
@@ -344,6 +348,14 @@ VITE_SENTRY_DSN=https://abc@o0.ingest.sentry.io/0
   bucket or stop `OBJECT_STORAGE_BUCKET` being injected; the deploy just warns. The bucket
   is deleted only after the whole app is deleted, and after a grace period. See
   `reference/object-storage.md`.
+- **Messages to people** (optional): a top-level **`relay:`** block in the same
+  `substrait.yaml` (not under `services:`) declares the message types the app can send;
+  people choose in the portal to follow one. Every deploy checks the block — a mistake fails
+  VALIDATING with one line per problem — and the build that goes live registers its types
+  for that environment and injects `SUBSTRAIT_RELAY_URL` + `SUBSTRAIT_RELAY_TOKEN`. Publish
+  with `POST $SUBSTRAIT_RELAY_URL/messages` (bearer: the token), or the scaffold's
+  `backend/relay.py`. An app with no block is not affected. Full rules, the refusal codes and
+  the limits: `reference/relay.md`.
 - Source only in the zip: exclude `node_modules/`, `.venv/`, `dist/`,
   `__pycache__/`, build output. Max size 16 MB (default).
 - Frontend (optional) is **any framework** that builds to a site served on **port 80** —
@@ -591,5 +603,6 @@ exactly as the FastAPI scaffold does. Everything else in this contract — one i
 - [ ] Schema changes only in `backend/resources/db/migration/V*.sql`.
 - [ ] Migration DDL avoids the OceanBase gotchas (no column + FK in one `ALTER`; no self-referencing FK with `ON DELETE CASCADE`) — see *Migration DDL: OceanBase gotchas*.
 - [ ] Custom env vars/secrets declared in `backend/.env.example` (secrets marked `# secret`); no real secret values committed.
+- [ ] If the app sends messages to people: every type is in the `relay:` block of `substrait.yaml`, its `summary`/`link` use only declared `internal` fields, every field has an `example` of its type, and the backend publishes with `SUBSTRAIT_RELAY_URL` / `SUBSTRAIT_RELAY_TOKEN` (never logging the token) — see `reference/relay.md`.
 - [ ] Secrets read from env, none committed.
 - [ ] Zip is source-only and under 16 MB.

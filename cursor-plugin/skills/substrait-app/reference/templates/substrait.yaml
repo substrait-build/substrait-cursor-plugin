@@ -39,5 +39,30 @@ database: oceanbase
 # services. Its bucket is durable storage, not a cache: the files stay put across
 # redeploys, and removing the declaration does not delete them.
 #
+# Messages to people (Substrait Relay) — declare each message type the app can
+# send; people choose in the portal to follow one. A deploy registers the types
+# and injects SUBSTRAIT_RELAY_URL + SUBSTRAIT_RELAY_TOKEN; publish with
+# backend/relay.py (`relay.publish("shipment.delayed", {...})`). Leave it
+# commented out if the app sends no messages. Every rule of the block:
+# the skill's reference/relay.md.
+#
+# relay:
+#   publishes:
+#     - type: shipment.delayed             # lower case, two or more parts joined by dots
+#       title: A shipment is running late  # what people see when they choose to follow
+#       description: >-                    # optional; what it is for, who should follow it
+#         For hub supervisors: a shipment at your hub is more than two hours late.
+#       kind: alert                        # alert | update
+#       who_can_follow: org                # org (anyone in the organisation) | app_people
+#       summary: "Shipment {shipment_id} is {minutes_late} min late"
+#       link: "/shipments/{shipment_id}"   # optional; a path inside the app
+#       fields:                            # sensitivity defaults to internal
+#         shipment_id:   { type: string,  label: Shipment, example: SG-4412 }
+#         hub:           { type: string,  label: Hub,      example: Tuas }
+#         route:         { type: string,  label: Route,    example: Route 18, optional: true }
+#         minutes_late:  { type: integer, label: Late by,  unit: min, example: 135 }
+#         customer_name: { type: string,  label: Customer, example: Acme Pte Ltd,
+#                          sensitivity: restricted }   # never shown in an email
+#
 # scaffold_version (optional) — the skill/plugin version this app was built with.
 # /substrait:deploy stamps and refreshes it automatically; don't edit it by hand.
