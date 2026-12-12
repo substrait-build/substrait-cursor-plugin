@@ -166,7 +166,7 @@ bypassing the check.
 
 An app has at most two **deploy environments**: `dev` and `production`, each with its own
 namespace, database, URL, variables and access settings. `production` is the app's own
-URL (`<slug>.<org>.apps.substrait.build`); `dev` is `<slug>--dev.<org>.apps.substrait.build`
+URL (`<slug>.prod.<org>.<the installation's apps domain>`); `dev` is `<slug>.dev.<org>.<apps domain>`
 and sits behind sign-in for the organisation. Most organisations make that mandatory;
 where the admin has not, the app's Sharing tab can turn it off, so check there before
 putting anything sensitive on `dev`.

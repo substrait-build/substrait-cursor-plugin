@@ -956,7 +956,7 @@ _bind_project() {
     return 1
   fi
   local host
-  host="$(printf '%s' "$SUBSTRAIT_BODY" | _json_field preview_hostname)"; host="${host:-${slug}.apps.substrait.build}"
+  host="$(printf '%s' "$SUBSTRAIT_BODY" | _json_field preview_hostname)"
   _write_project_ref "$slug" "$host" $reset   # re-write with the discovered host
   [ -n "$mode" ] && _write_deploy_mode "$mode"
   substrait_write_memo ensure
@@ -1213,10 +1213,10 @@ cmd_save() {
   [ "${SUBSTRAIT_STATUS:-}" = "200" ] || die "token rejected (HTTP $SUBSTRAIT_STATUS): $SUBSTRAIT_BODY"
   local slug host
   slug="$(printf '%s' "$SUBSTRAIT_BODY" | _json_field slug)"
-  host="$(printf '%s' "$SUBSTRAIT_BODY" | _json_field preview_hostname)"; host="${host:-${slug}.apps.substrait.build}"
+  host="$(printf '%s' "$SUBSTRAIT_BODY" | _json_field preview_hostname)"
   _write_config "$portal" "$token" "$slug" "$host"   # re-write with the discovered slug/host
   substrait_write_memo ensure
-  echo "Linked this project to ${slug:-the app} (https://$host). Run /substrait:deploy to ship it."
+  echo "Linked this project to ${slug:-the app}${host:+ (https://$host)}. Run /substrait:deploy to ship it."
 }
 
 cmd_status() {
@@ -1264,8 +1264,8 @@ cmd_status() {
     local slug display host
     slug="$(printf '%s' "$SUBSTRAIT_BODY" | _json_field slug)"
     display="$(printf '%s' "$SUBSTRAIT_BODY" | _json_field display_name)"
-    host="$(printf '%s' "$SUBSTRAIT_BODY" | _json_field preview_hostname)"; host="${host:-${slug}.apps.substrait.build}"
-    echo "Linked to $slug ($display) on $portal via $cred — https://$host"
+    host="$(printf '%s' "$SUBSTRAIT_BODY" | _json_field preview_hostname)"
+    echo "Linked to $slug ($display) on $portal via $cred${host:+ — https://$host}"
   else
     echo "Configured for $portal, but the $cred was rejected (HTTP ${SUBSTRAIT_STATUS:-?}) — re-run /substrait:link."
   fi

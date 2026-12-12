@@ -472,9 +472,10 @@ fi  # connect vs zip — both leave the same {project, run_id} body in SUBSTRAIT
 
 run_id="$(printf '%s' "$SUBSTRAIT_BODY" | _json_field run_id)"
 # host lives under the nested "project" object; a flat first-match grep finds it (it's the
-# only preview_hostname/slug in the body), falling back to the slug-derived hostname.
+# only preview_hostname in the body). No address is composed from the slug: an answer
+# without one names none, and the portal shows it.
 host="$(printf '%s' "$SUBSTRAIT_BODY" | _json_field preview_hostname)"
-[ -n "$host" ] || { slug="$(printf '%s' "$SUBSTRAIT_BODY" | _json_field slug)"; host="${slug}.apps.substrait.build"; }
+live_at="${host:+https://$host}"; live_at="${live_at:-the address the portal shows}"
 echo "Deploy queued — run #$run_id."
 
 # 3. Submit the legacy endpoint inventory, if one exists and no repo-root openapi.json
@@ -504,7 +505,7 @@ substrait_write_memo refresh
 fi  # ── end package + deploy ──
 
 if [ "$WATCH" -ne 1 ]; then
-  echo "Track it in the portal; once live it'll be at https://$host"
+  echo "Track it in the portal; once live it'll be at $live_at"
   exit 0
 fi
 
@@ -639,7 +640,7 @@ while [ "$(date +%s)" -lt "$deadline" ]; do
   # usually lands in the same instant as the state flip) before reporting.
   case "$state" in
     PREVIEW_LIVE)
-      print_events; echo "✅ Live: https://$host"
+      print_events; echo "✅ Live: $live_at"
       # A deploy to a non-production environment (dev) is what Go live promotes from, so
       # say whether it is ready to. Never for a promote (the --watch above follows the
       # target, not Dev) nor for production. Advisory: the exit status stays 0.
@@ -653,4 +654,4 @@ while [ "$(date +%s)" -lt "$deadline" ]; do
       die "deploy failed (state $state) — the ✗ events above say why. Fix the app and re-run /substrait:deploy (full log in the portal, run #$run_id)." ;;
   esac
 done
-echo "Still running after 15 min — check the portal for run #$run_id (https://$host when live)."
+echo "Still running after 15 min — check the portal for run #$run_id ($live_at when live)."

@@ -10,7 +10,7 @@ is a design-time catalog with two kinds of entries:
 - **`internal`** — company APIs registered by platform admins, each with a full
   OpenAPI spec, a base URL and `auth_notes` describing how to get access.
 - **`app`** — deployed Substrait apps: an endpoint inventory (method/path/description
-  plus the app's `https://<slug>.apps.substrait.build` base URL) and, for apps whose
+  plus the app's base URL) and, for apps whose
   deploy harvested one (`has_full_spec: true`), the full OpenAPI spec.
 
 The bundled scripts live in this plugin's `scripts/` directory. Resolve the plugin root

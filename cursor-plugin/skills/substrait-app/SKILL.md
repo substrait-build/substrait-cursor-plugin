@@ -1,6 +1,6 @@
 ---
 name: substrait-app
-version: 2026.12.11.035817
+version: 2026.12.12.162937
 description: Build apps that deploy on the Substrait platform via upload mode (GitHub-connected apps deploy from their pushed branch with the same commands — no zip). Use whenever the user asks to build, scaffold, or package an app "for Substrait", "to upload to Substrait", or for the Substrait upload/deploy contract. The zip contains app code plus its Dockerfile(s): a backend that serves GET /health on port 8000 with its API under /api (any language or framework — the scaffold uses FastAPI) and a cicd/Dockerfile.backend, plus Flyway migrations, and an optional frontend served on port 80 (any framework — the scaffold uses React + Vite + Tailwind) with a cicd/Dockerfile.frontend. The platform generates only the Kubernetes manifests, so you never write k8s or deal with the app slug.
 ---
 
@@ -96,7 +96,9 @@ driver (a **MySQL** driver for `oceanbase`), and keep all schema in Flyway migra
 ## Deploy environments: `dev` and `production`
 
 An app has up to two instances, each with its own namespace, database, bucket, variables
-and URL. **A new app starts in `dev`** — `https://<slug>--dev.<org>.apps.substrait.build`,
+and URL. **A new app starts in `dev`** — `https://<slug>.dev.<org>.<the installation's apps domain>`
+(production is `<slug>.prod.<org>.…`; `/substrait:deploy` and the portal show the real address —
+never compose one),
 behind sign-in for the organisation unless the organisation's admin lets apps turn that
 off (the app's Sharing tab says which; never assume `dev` is private) — and has no production until its owner
 **goes live** (the portal's Go live, or `/substrait:deploy promote --to production`). A

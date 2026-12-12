@@ -8,7 +8,7 @@ company APIs, brokers the credentials to call them. It has two kinds of entries:
   who owns it — documentation, never credentials) and a full **OpenAPI spec**. Apps call
   these **through the platform gateway**, never directly; see *Calling a library API*.
 - **`app`** — deployed Substrait apps: an endpoint inventory (method/path/description
-  for every route the app serves), its `https://<slug>.apps.substrait.build` base URL,
+  for every route the app serves), its base URL (the app's own address, as the entry gives it),
   and — when the post-deploy harvest captured one (`has_full_spec: true`) — the app's
   full OpenAPI spec. An app's entry exists once it deploys, but its endpoints
   are **published only through data groups** — see *Browsing it* below.
@@ -135,8 +135,8 @@ owner's message), so you do not need a failed call to find out.
 
 ### `app` entries — called directly
 
-Another Substrait app's API is **not** brokered. Call it directly at its
-`https://<slug>.apps.substrait.build` base URL, which belongs in a custom env var in
+Another Substrait app's API is **not** brokered. Call it directly at the
+base URL its library entry gives (never compose an address from the slug), which belongs in a custom env var in
 `backend/.env.example` as it always did. Note it may sit behind that app's Google SSO
 proxy — check with the app's owner whether a service path exists before designing
 against it.
