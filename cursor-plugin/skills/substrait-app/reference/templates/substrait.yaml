@@ -10,13 +10,20 @@ description: >
 
 # Database — EXPLICIT: the platform provisions a database (and injects
 # DATABASE_URL) only when this key is present. Three engines:
-#   oceanbase  (default) shared HA cluster, MySQL wire protocol; nightly backups
-#              and the portal's Database tab (browse/migrate/repair/reset).
+#   oceanbase  (default) shared HA cluster, MySQL wire protocol; always backed up
+#              by the platform.
 #   postgres   your app's own single-node Postgres pod + 10Gi disk.
 #   mysql      your app's own single-node MySQL 8 pod + 10Gi disk.
 # The pod engines give you the real engine's semantics, but with NO replication,
-# NO platform backups and no Database-tab tooling — pick one only if your app
-# actually needs it. The engine cannot be changed after the first deploy.
+# and NO backups unless you ask for them here — pick one only if your app actually
+# needs it, and if its data matters write the long form instead:
+#   database:
+#     engine: postgres
+#     backup:
+#       keep_days: 14      # one backup a night, each kept this many days (1–90)
+# and for a disk bigger than 10 GiB add `disk_gb: 20` beside `engine:` (it only grows).
+# The portal's Database tab (browse/migrate/repair/reset) works for all three.
+# The engine cannot be changed after the first deploy.
 # The scaffold ships migrations, so it declares a database; if your app truly
 # uses none, remove this key AND backend/resources/db/migration/.
 database: oceanbase

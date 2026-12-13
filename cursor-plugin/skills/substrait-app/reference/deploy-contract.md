@@ -263,12 +263,62 @@ VITE_SENTRY_DSN=https://abc@o0.ingest.sentry.io/0
   there is **no database and no `DATABASE_URL`**, and shipping Flyway migrations
   anyway fails VALIDATING. Three engines:
   - `oceanbase` — a database on the platform's shared, multi-zone HA cluster (MySQL
-    wire protocol). Nightly backups; the portal's Database tab (browse / migrate /
-    repair / reset) works. **The default; use it unless you need otherwise.**
+    wire protocol). Always backed up by the platform (continuously, kept 14 days); the
+    portal's Database tab (browse / migrate / repair / reset) works. **The default; use
+    it unless you need otherwise.**
   - `postgres` / `mysql` — the app's **own single-node pod** (10Gi disk) in its
     namespace, reachable at `postgres:5432` / `mysql:3306`. Real engine semantics, at
-    dev/internal-tool grade: one replica, **no HA, no platform backups, no Database-tab
-    tooling**. Deploys still run Flyway normally.
+    dev/internal-tool grade: **one replica, no HA**, and **not backed up unless the
+    manifest asks** (next paragraph). The portal's Database tab works here as it does
+    for OceanBase (browse / migrate / repair / reset), and deploys run Flyway normally.
+
+  **Backups of a `postgres` / `mysql` database are OFF unless you ask for them.** Ask
+  in the manifest, with the long form of `database:`:
+
+  ```yaml
+  database:
+    engine: postgres       # or mysql
+    backup:
+      keep_days: 14        # 1–90 — or just `backup: true` for 14
+  ```
+
+  The platform then dumps the database every night (`pg_dump` / `mysqldump`) into its
+  own storage and keeps each backup `keep_days` days. The setting is each
+  environment's, taken from the version that is live there: Dev is backed up once a
+  version that asks is deployed to Dev, Production once one is promoted (a rollback
+  leaves the setting as it is). On the Database tab a person with the Database scope
+  can also **back up now** (asked for or not), **restore** a backup over the database
+  — the database as it is gets backed up first — and **download** one. It is a nightly
+  copy, not replication: up to a day of writes can be lost, and the pod is still one
+  replica. **If the app's data matters and the app is on `postgres` or `mysql`, ask
+  for backups** — say so to the user rather than leaving them off silently. `backup`
+  under `engine: oceanbase` is refused: that database is backed up whatever the app
+  says. The short form (`database: postgres`) still works and means no backups.
+
+  **The disk of a `postgres` / `mysql` database is 10 GiB unless you ask for more**, in
+  the same long form:
+
+  ```yaml
+  database:
+    engine: postgres       # or mysql
+    disk_gb: 20            # whole GiB, 10–100
+  ```
+
+  The next deploy grows the disk in place — after its build, right before its
+  migrations, with the database still running — and a promotion does the same for
+  Production. **A disk only grows and cannot be made smaller again**, so check the
+  number before deploying it: a smaller number, or none, later leaves the disk as it is
+  (said in the deploy's log, never a failed deploy). `disk_gb` under `engine: oceanbase`
+  is refused — that database has no disk of the app's own. Ask for more when the data
+  is expected to outgrow 10 GiB, and before the disk is full rather than after. A
+  restore of a `postgres` backup needs room for the backup beside the database (it is
+  swapped in only once loaded), which a bigger disk gives; a large `mysql` backup is
+  loaded by hand from its downloaded file.
+
+  **Postgres extensions.** The app's database user may `CREATE EXTENSION` in a
+  migration, for the extensions that ship with Postgres 16: `pg_trgm`, `pgcrypto`,
+  `citext`, `uuid-ossp`, `unaccent` and the rest of the standard set. **pgvector and
+  PostGIS are not in the image** — use the `qdrant` service for vectors.
 
   The engine is **fixed once deployed** — there is no cross-engine data migration, so
   changing the value fails the deploy instead of handing the app an empty database of

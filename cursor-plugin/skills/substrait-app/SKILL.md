@@ -1,6 +1,6 @@
 ---
 name: substrait-app
-version: 2026.12.12.162937
+version: 2026.12.13.140034
 description: Build apps that deploy on the Substrait platform via upload mode (GitHub-connected apps deploy from their pushed branch with the same commands — no zip). Use whenever the user asks to build, scaffold, or package an app "for Substrait", "to upload to Substrait", or for the Substrait upload/deploy contract. The zip contains app code plus its Dockerfile(s): a backend that serves GET /health on port 8000 with its API under /api (any language or framework — the scaffold uses FastAPI) and a cicd/Dockerfile.backend, plus Flyway migrations, and an optional frontend served on port 80 (any framework — the scaffold uses React + Vite + Tailwind) with a cicd/Dockerfile.frontend. The platform generates only the Kubernetes manifests, so you never write k8s or deal with the app slug.
 ---
 
@@ -147,7 +147,9 @@ services:
 
 - **`database:` is explicit and separate from `services:`.** The platform provisions
   the app's database and injects `DATABASE_URL` **only when the manifest declares one**
-  (`oceanbase`, `postgres` or `mysql` — see *Choosing an engine*). An app with no
+  (`oceanbase`, `postgres` or `mysql` — see *Choosing an engine*; the long form
+  `database: {engine: postgres, backup: {keep_days: 14}}` also asks for nightly
+  backups of a `postgres` / `mysql` database, which are off otherwise). An app with no
   declaration gets no database and no `DATABASE_URL`; shipping Flyway migrations
   without the declaration fails validation (they'd have nothing to run against).
   Removing the declaration from a deployed app never deletes its database or severs
@@ -184,19 +186,37 @@ services:
 
 | | `oceanbase` | `postgres` / `mysql` |
 |---|---|---|
-| **Where** | Shared, multi-zone HA cluster the platform operates | A **single-node pod with its own 10Gi disk, in your app's namespace** |
+| **Where** | Shared, multi-zone HA cluster the platform operates | A **single-node pod with its own disk (10 GiB, or the manifest's `disk_gb`), in your app's namespace** |
 | **Wire protocol** | MySQL (use a MySQL driver) | Native Postgres / MySQL |
-| **Backups** | Nightly platform dumps | **None** — nothing is backed up for you |
-| **Portal tooling** | Database tab: browse, run migrations, repair, reset | Not available (deploys still run migrations normally) |
+| **Backups** | Always, by the platform (continuous, kept 14 days) | **Off unless the manifest asks** — `database: {engine: postgres, backup: {keep_days: 14}}` gives a nightly backup, kept that many days |
+| **Portal tooling** | Database tab: browse, run migrations, repair, reset | The same, plus Backups: back up now, restore, download |
 | **Best for** | Anything you'd be upset to lose | Apps that need real Postgres/MySQL features, internal tools, prototypes |
 
 Default to **`oceanbase`** — it is the production-grade, backed-up, fully-tooled
 option. Choose `postgres` or `mysql` when the app genuinely needs that engine (e.g.
 Postgres-specific SQL, JSONB, extensions, or an ORM that only speaks Postgres), and
-accept the tradeoff: **one replica, no HA, no platform backups, and no Database-tab
-tooling**. The pod restarts with the node it runs on, and its disk survives redeploys,
-rollbacks and undeclaring the database — but if the data matters, arrange your own
-export.
+accept the tradeoff: **one replica, no HA, and no backups unless the manifest asks
+for them**. The pod restarts with the node it runs on, and its disk survives redeploys,
+rollbacks and undeclaring the database — but a lost disk is a lost database unless it
+was backed up. **If the data matters, ask for backups** with the long form of
+`database:` (and tell the user you did, or that you left them off):
+
+```yaml
+database:
+  engine: postgres         # or mysql
+  backup:
+    keep_days: 14          # 1–90 — or `backup: true` for 14
+```
+
+That gives one backup a night, kept `keep_days` days, in each environment where a
+version that asks is live; the portal's Database tab can back up now, restore and
+download. It is a nightly copy, not replication — see `reference/deploy-contract.md`.
+The app's Postgres user may `CREATE EXTENSION` for the standard extensions (`pg_trgm`,
+`pgcrypto`, `citext`, `uuid-ossp`, `unaccent`); pgvector and PostGIS are not available.
+
+The disk is 10 GiB unless the manifest asks for more — `disk_gb: 20` beside `engine:`
+(whole GiB, 10–100). The next deploy grows it in place; a disk only grows, so a smaller
+number or none leaves it as it is.
 
 `mysql` also sidesteps the OceanBase DDL gotchas below — it is real MySQL 8, so the
 lint that rejects those two shapes doesn't apply to it.

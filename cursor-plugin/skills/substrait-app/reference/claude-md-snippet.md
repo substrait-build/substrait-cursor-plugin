@@ -1,4 +1,4 @@
-<!-- BEGIN substrait-app contract (v8) — managed by Substrait (the plugin's link/deploy, or the MCP server's get_app); edits inside this block are overwritten on update. Delete the whole block to opt out. -->
+<!-- BEGIN substrait-app contract (v9) — managed by Substrait (the plugin's link/deploy, or the MCP server's get_app); edits inside this block are overwritten on update. Delete the whole block to opt out. -->
 ## Substrait deployment
 
 **Linked app:** __SUBSTRAIT_APP_LINK__
@@ -33,8 +33,9 @@ The essentials of the contract:
   provisions it and injects `DATABASE_URL`; no declaration → no database, no
   `DATABASE_URL` (`JWT_SECRET` is always injected). Engines: `oceanbase` (default —
   shared HA cluster, MySQL wire, backed up, portal Database tab) or `postgres` /
-  `mysql` (the app's own single-node pod + disk: real engine, but no HA, no backups,
-  no Database-tab tooling). The engine can't change after the first deploy. **All DDL
+  `mysql` (the app's own single-node pod + disk: real engine, the same portal Database
+  tab, but no HA — and **not backed up unless the manifest asks**: `database: {engine:
+  postgres, backup: {keep_days: 14}}`). The engine can't change after the first deploy. **All DDL
   lives in Flyway files** `backend/resources/db/migration/V*.sql` in that engine's
   dialect — the app never `CREATE TABLE`s, and migrations without a `database:`
   declaration fail validation.
