@@ -1,6 +1,6 @@
 ---
 name: substrait-app
-version: 2026.12.14.033401
+version: 2026.12.14.112052
 description: Build apps that deploy on the Substrait platform via upload mode (GitHub-connected apps deploy from their pushed branch with the same commands — no zip). Use whenever the user asks to build, scaffold, or package an app "for Substrait", "to upload to Substrait", or for the Substrait upload/deploy contract. The zip contains app code plus its Dockerfile(s): a backend that serves GET /health on port 8000 with its API under /api (any language or framework — the scaffold uses FastAPI) and a cicd/Dockerfile.backend, plus Flyway migrations, and an optional frontend served on port 80 (any framework — the scaffold uses React + Vite + Tailwind) with a cicd/Dockerfile.frontend. The platform generates only the Kubernetes manifests, so you never write k8s or deal with the app slug.
 ---
 
@@ -226,7 +226,9 @@ That gives one backup a night, kept `keep_days` days, in each environment where 
 version that asks is live; the portal's Database tab can back up now, restore and
 download. It is a nightly copy, not replication — see `reference/deploy-contract.md`.
 The app's Postgres user may `CREATE EXTENSION` for the standard extensions (`pg_trgm`,
-`pgcrypto`, `citext`, `uuid-ossp`, `unaccent`); pgvector and PostGIS are not available.
+`pgcrypto`, `citext`, `uuid-ossp`, `unaccent`) with nothing in the manifest. pgvector
+needs `extensions: [vector]` beside `engine: postgres` — then a migration creates it
+with `CREATE EXTENSION IF NOT EXISTS vector;`. PostGIS is not available.
 
 The disk is 10 GiB unless the manifest asks for more — `disk_gb: 20` beside `engine:`
 (whole GiB, 10–100). The next deploy grows it in place; a disk only grows, so a smaller

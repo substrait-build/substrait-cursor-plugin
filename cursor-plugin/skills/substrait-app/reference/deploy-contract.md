@@ -317,8 +317,24 @@ VITE_SENTRY_DSN=https://abc@o0.ingest.sentry.io/0
 
   **Postgres extensions.** The app's database user may `CREATE EXTENSION` in a
   migration, for the extensions that ship with Postgres 16: `pg_trgm`, `pgcrypto`,
-  `citext`, `uuid-ossp`, `unaccent` and the rest of the standard set. **pgvector and
-  PostGIS are not in the image** — use the `qdrant` service for vectors.
+  `citext`, `uuid-ossp`, `unaccent` and the rest of the standard set — those are
+  always there and are never listed. **pgvector is there only when the manifest asks
+  for it**, with `extensions:` beside the engine:
+
+  ```yaml
+  database:
+    engine: postgres
+    extensions: [vector]   # pgvector — the only extra extension on offer
+  ```
+
+  That gives the database pod an image with the extension in it; the app's own
+  migration still creates it (`CREATE EXTENSION IF NOT EXISTS vector;`), and without
+  the manifest entry that statement fails. Adding the entry to an app that already
+  has its database restarts the database once on its next deploy (and Production's on
+  the promotion), on the same disk, away for a few seconds. A pod that has the image
+  keeps it: removing the entry later changes nothing. A name that is not on offer
+  (PostGIS among them) and `extensions` under `mysql` or `oceanbase` are refused when
+  the file is validated. For vectors without Postgres, the `qdrant` service remains.
 
   The engine is **fixed once deployed** — there is no cross-engine data migration, so
   changing the value fails the deploy instead of handing the app an empty database of
