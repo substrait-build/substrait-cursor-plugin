@@ -171,9 +171,19 @@ and sits behind sign-in for the organisation. Most organisations make that manda
 where the admin has not, the app's Sharing tab can turn it off, so check there before
 putting anything sensitive on `dev`.
 
-- **New apps start in `dev`.** Their first deploys land there, and there is no
-  production until the app **goes live**. Apps created before that keep production as
-  their default and can add a `dev` from the environment switcher on the app's page.
+- **Where a new app starts is its organisation's choice — check, never assume.**
+  `bash "${CURSOR_PLUGIN_ROOT}/scripts/substrait-link.sh" status` says where a bare deploy lands
+  without deploying anything.
+  - **Most organisations: new apps start in `dev`.** Their first deploys land there, and
+    there is no production until the app **goes live**.
+  - **Some organisations start new apps in `production`, with no `dev`** (their admins'
+    setting, possible only where the organisation requires no step to go live). The
+    first deploy, and every one after it, is live for the app's users as soon as it
+    ends: no Dev in between, no promotion, no Dev scan verdict. **When the target is
+    `production`, say so to the user before deploying.** A `dev` can be added later from
+    the app's page.
+  - Older apps keep production as their default and can add a `dev` from the environment
+    switcher on the app's page.
 - A bare deploy targets the app's **default** environment (`dev` for an app that
   started there, even after it goes live); the script prints `Target environment:` so
   say which one it was. `--env <name>` picks one explicitly:
@@ -204,7 +214,13 @@ putting anything sensitive on `dev`.
 - **Going live** is the same gated promotion on an app with no production yet:
   production is created when the check clears, with an EMPTY database — nothing is copied
   from `dev`. Confirm with the user before requesting it.
-- A deploy aimed straight at production (`--env production`) is refused for an app that
-  has a `dev` environment; deploy to `dev` and promote instead.
+- **An app that started in `dev` cannot skip it.** A deploy aimed straight at production
+  (`--env production`) is refused with nothing uploaded: before the app has gone live
+  there is no production at all (a deploy cannot create one — going live does), and
+  afterwards production changes only by promotion wherever the organisation requires a
+  step to go live. Deploy to `dev` and promote instead, and do not offer a
+  "production-only" deploy of such an app. Whether NEW apps start in Production is the
+  organisation admins' setting (Security › Setup › Steps to go live), not something a
+  deploy can choose, and it does not change an app that already exists.
 - To pin a folder to an environment for every command, add `"environment": "production"`
   to `.substrait/config.json`; `$SUBSTRAIT_ENV_TARGET` works too. `--env` always wins.

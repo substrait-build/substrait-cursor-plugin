@@ -419,9 +419,14 @@ VITE_SENTRY_DSN=https://abc@o0.ingest.sentry.io/0
 
 ### Environments and seed data
 
-An app runs as one or two **environments** — `dev` (where a new app starts, at
-`<slug>.dev.<org>.<the installation's apps domain>`, behind organisation sign-in unless the organisation's admin lets apps turn it off) and
-`production` (`<slug>.prod.<org>.<apps domain>`, created when the owner goes live).
+An app runs as one or two **environments** — `dev` (where a new app starts in most
+organisations, at `<slug>.dev.<org>.<the installation's apps domain>`, behind organisation
+sign-in unless the organisation's admin lets apps turn it off) and `production`
+(`<slug>.prod.<org>.<apps domain>`, created when the owner goes live — or, in an
+organisation whose admins start new apps in Production, the app's ONLY environment from
+its creation: its first deploy is live, with no Dev in between). Which one a deploy
+lands in is the app's own fact, printed by the deploy as `Target environment:`; a deploy
+never creates an environment.
 Each is a full, separate instance: its own namespace, database, object-storage bucket,
 variables and secrets. Nothing in the zip is per environment; the app learns where it is
 at runtime from three reserved variables:

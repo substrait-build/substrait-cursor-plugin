@@ -341,13 +341,18 @@ if substrait_call GET /api/deploy/app; then
       # which for an app created in dev is NOT production.
       target_name="$(printf '%s' "$SUBSTRAIT_BODY" | _json_field environment_name)" || target_name=""
       target_name="${target_name:-$ENV_TARGET}"
-      [ -n "$target_name" ] && echo "Target environment: $target_name" ;;
+      [ -n "$target_name" ] && echo "Target environment: $target_name"
+      # Said before anything ships: this is the environment people use, and for an app
+      # whose organisation starts its apps in Production there is no Dev in between.
+      if [ "$(printf '%s' "$target_name" | tr '[:upper:]' '[:lower:]')" = "production" ]; then
+        echo "This deploy goes to PRODUCTION: where the organisation allows it, the build is live for the app's users as soon as it ends."
+      fi ;;
     404)
       # The server validates the environment on every /api/deploy route; its 404 detail
       # says which it was — an unknown environment, or an app that is gone/unbound.
       detail="$(printf '%s' "$SUBSTRAIT_BODY" | _json_field detail)" || detail=""
       if [ -n "$ENV_TARGET" ] && printf '%s' "$detail" | grep -qi 'environment'; then
-        die "$detail — create it on the app's page in the portal (the environment switcher), or drop --env to deploy to the app's default environment."
+        die "$(substrait_missing_env_words "$ENV_TARGET" "$detail")"
       fi ;;
   esac
 fi

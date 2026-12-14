@@ -69,6 +69,32 @@ _json_field() {
   return 1
 }
 
+# substrait_lands_in BODY -> one sentence saying where a bare deploy of the app in a
+# `GET /api/deploy/app` answer lands, or nothing when the answer does not say. Where a
+# new app starts is its organisation's choice, so the scripts say it instead of leaving
+# an agent to assume Dev: a deploy into Production is live for the app's users.
+substrait_lands_in() {
+  local env
+  env="$(printf '%s' "$1" | _json_field environment_name)" || env=""
+  case "$(printf '%s' "$env" | tr '[:upper:]' '[:lower:]')" in
+    "") ;;
+    production) printf '%s' "A bare deploy targets PRODUCTION: where the organisation allows it, the build is live for the app's users as soon as the deploy ends." ;;
+    *) printf '%s' "A bare deploy targets $env." ;;
+  esac
+}
+
+# substrait_missing_env_words ENV DETAIL -> what to tell someone whose --env names an
+# environment the app does not have (the server's 404 DETAIL). Production is the one
+# environment the portal's switcher never makes: for an app that started in dev it is
+# created by going live, and no deploy can create it.
+substrait_missing_env_words() {
+  if [ "$1" = "production" ] && printf '%s' "$2" | grep -qi 'no environment named'; then
+    printf '%s' "this app has no production yet, and a deploy cannot create one. Nothing was uploaded. It started in dev: deploy there (drop --env), then go live with: substrait-deploy.sh promote --to production. Only an app created while its organisation starts new apps in Production deploys there directly — an admin's setting, which does not change this app."
+  else
+    printf '%s' "$2 — create it on the app's page in the portal (the environment switcher), or drop --env to deploy to the app's default environment."
+  fi
+}
+
 # _json_get FILE KEY -> prints the value, or exits 1 if the file or key is absent.
 _json_get() { [ -f "$1" ] || return 1; _json_field "$2" < "$1"; }
 

@@ -962,7 +962,8 @@ _bind_project() {
   substrait_write_memo ensure
   local under=""
   [ -n "${SUBSTRAIT_PROFILE:-}" ] && under=" under the profile '$SUBSTRAIT_PROFILE'"
-  echo "Linked this project to $slug (https://$host)$under. Run /substrait:deploy to ship it."
+  local lands; lands="$(substrait_lands_in "$SUBSTRAIT_BODY")"
+  echo "Linked this project to $slug (https://$host)$under. ${lands:+$lands }Run /substrait:deploy to ship it."
 }
 
 cmd_use() {
@@ -1216,7 +1217,8 @@ cmd_save() {
   host="$(printf '%s' "$SUBSTRAIT_BODY" | _json_field preview_hostname)"
   _write_config "$portal" "$token" "$slug" "$host"   # re-write with the discovered slug/host
   substrait_write_memo ensure
-  echo "Linked this project to ${slug:-the app}${host:+ (https://$host)}. Run /substrait:deploy to ship it."
+  local lands; lands="$(substrait_lands_in "$SUBSTRAIT_BODY")"
+  echo "Linked this project to ${slug:-the app}${host:+ (https://$host)}. ${lands:+$lands }Run /substrait:deploy to ship it."
 }
 
 cmd_status() {
@@ -1266,6 +1268,8 @@ cmd_status() {
     display="$(printf '%s' "$SUBSTRAIT_BODY" | _json_field display_name)"
     host="$(printf '%s' "$SUBSTRAIT_BODY" | _json_field preview_hostname)"
     echo "Linked to $slug ($display) on $portal via $cred${host:+ — https://$host}"
+    local lands; lands="$(substrait_lands_in "$SUBSTRAIT_BODY")"
+    [ -n "$lands" ] && echo "$lands"
   else
     echo "Configured for $portal, but the $cred was rejected (HTTP ${SUBSTRAIT_STATUS:-?}) — re-run /substrait:link."
   fi

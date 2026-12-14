@@ -1,6 +1,6 @@
 ---
 name: substrait-app
-version: 2026.12.13.140034
+version: 2026.12.14.033401
 description: Build apps that deploy on the Substrait platform via upload mode (GitHub-connected apps deploy from their pushed branch with the same commands — no zip). Use whenever the user asks to build, scaffold, or package an app "for Substrait", "to upload to Substrait", or for the Substrait upload/deploy contract. The zip contains app code plus its Dockerfile(s): a backend that serves GET /health on port 8000 with its API under /api (any language or framework — the scaffold uses FastAPI) and a cicd/Dockerfile.backend, plus Flyway migrations, and an optional frontend served on port 80 (any framework — the scaffold uses React + Vite + Tailwind) with a cicd/Dockerfile.frontend. The platform generates only the Kubernetes manifests, so you never write k8s or deal with the app slug.
 ---
 
@@ -96,15 +96,29 @@ driver (a **MySQL** driver for `oceanbase`), and keep all schema in Flyway migra
 ## Deploy environments: `dev` and `production`
 
 An app has up to two instances, each with its own namespace, database, bucket, variables
-and URL. **A new app starts in `dev`** — `https://<slug>.dev.<org>.<the installation's apps domain>`
-(production is `<slug>.prod.<org>.…`; `/substrait:deploy` and the portal show the real address —
-never compose one),
-behind sign-in for the organisation unless the organisation's admin lets apps turn that
-off (the app's Sharing tab says which; never assume `dev` is private) — and has no production until its owner
-**goes live** (the portal's Go live, or `/substrait:deploy promote --to production`). A
-bare `/substrait:deploy` goes to the app's default environment, which stays `dev` after
-going live; production is reached with `--env production` or by promoting. Older apps
-default to production. The same code runs in both, so never hard-code which one it is:
+and URL. **Where a new app starts is its organisation's choice — never assume it.**
+`/substrait:link` and `/substrait:deploy` say where a bare deploy lands
+(`Target environment:`), and the portal shows the real address — never compose one.
+
+- **In most organisations a new app starts in `dev`** —
+  `https://<slug>.dev.<org>.<the installation's apps domain>` (production is
+  `<slug>.prod.<org>.…`), behind sign-in for the organisation unless the organisation's
+  admin lets apps turn that off (the app's Sharing tab says which; never assume `dev` is
+  private) — and has no production until its owner **goes live** (the portal's Go live,
+  or `/substrait:deploy promote --to production`). A bare `/substrait:deploy` goes to the
+  app's default environment, which stays `dev` after going live; production then changes
+  by promoting. **Such an app cannot skip Dev:** `--env production` before it has gone
+  live is refused with nothing uploaded (there is no production to deploy to, and a
+  deploy cannot create one), so do not offer a "production-only" deploy of it.
+- **An organisation may instead start its new apps in `production`, with no `dev`** (its
+  admins' setting on Security › Setup › Steps to go live, possible only where the
+  organisation requires no step to go live). The app's FIRST deploy, and every one after,
+  is then live for its users the moment it ends: no Dev in between, nothing to promote,
+  and no seed data (production is never seeded). When the target is `production`, tell
+  the user so before deploying. A `dev` can be added later on the app's page.
+- Older apps default to production too.
+
+The same code runs in both, so never hard-code which one it is:
 
 - **`SUBSTRAIT_ENV`** — `production` or `preview` (every non-production environment).
 - **`SUBSTRAIT_ENV_NAME`** — the exact name (`dev`, `production`).

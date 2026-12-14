@@ -49,7 +49,8 @@ from there.
 
 Each deploy environment of an app has its **own** variables and secrets. Every command
 takes `--env <name>` (e.g. `… substrait-env.sh --env production list`); without it, the
-app's default environment — `dev` for an app created in dev, production for an older app.
+app's default environment — `dev` for an app created in dev; production for an older app,
+or for one whose organisation starts its new apps in Production (such an app has no `dev`).
 `$SUBSTRAIT_ENV_TARGET` or an `"environment"` key in `.substrait/config.json` pins one.
 A new environment starts from its sibling's non-secret variables (adding `dev` copies
 production's; going live copies none); secrets are never copied, so set them per
